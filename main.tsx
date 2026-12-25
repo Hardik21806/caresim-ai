@@ -1,0 +1,571 @@
+import { useState, useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  HeartPulse,
+  Timer,
+  Pause,
+  Square,
+  MessagesSquare,
+  Volume2,
+  VolumeX,
+  SlidersHorizontal,
+  Mic,
+  Send,
+  ShieldCheck,
+  HeartHandshake,
+  ClipboardCheck,
+  Lightbulb,
+  AudioLines,
+  Smile,
+  LockKeyhole,
+  RotateCcw,
+  MessageCircle,
+  HandHeart,
+  Sun,
+} from "lucide-react";
+import {
+  start,
+  turn,
+  assess,
+  groups,
+  concerns,
+  type Session,
+} from "./engine.ts";
+import "./style.css";
+const clock = (t: number) =>
+  [Math.floor(t / 60), t % 60].map((n) => String(n).padStart(2, "0")).join(":");
+const Recognition =
+  (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+const synth = window.speechSynthesis;
+const key = "caresim-v1";
+function load(): Session {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) || "null") || start();
+  } catch {
+    return start();
+  }
+}
+function App() {
+  const [s, set] = useState(load),
+    [text, type] = useState(""),
+    [status, state] = useState("Ready"),
+    [error, warn] = useState(""),
+    [auto, toggle] = useState(true),
+    [speed, rate] = useState(0.9),
+    [volume, level] = useState(1),
+    [settings, show] = useState(false);
+  const audio = useRef<SpeechSynthesisUtterance | null>(null),
+    rec = useRef<any>(null),
+    timer = useRef(0),
+    chat = useRef<HTMLDivElement>(null);
+  const active = s.phase === "active",
+    done = s.phase === "done",
+    thinking = status === "Thinking",
+    listening = status === "Listening",
+    speaking = status === "Speaking",
+    count = s.log.filter((l) => l.who === "You").length;
+  const { tags, scores, total } = assess(s);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(key, JSON.stringify(s));
+    } catch {
+      warn("Refresh recovery unavailable.");
+    }
+  }, [s]);
+  useEffect(() => {
+    if (active) {
+      const id = setInterval(
+        () => set((p) => ({ ...p, seconds: p.seconds + 1 })),
+        1000,
+      );
+      return () => clearInterval(id);
+    }
+  }, [active]);
+  useEffect(() => {
+    if (chat.current) chat.current.scrollTop = chat.current.scrollHeight;
+  }, [s.log, thinking, active]);
+  function stop() {
+    clearTimeout(timer.current);
+    const mic = rec.current;
+    rec.current = null;
+    mic?.abort();
+    audio.current = null;
+    synth?.cancel();
+    state("Ready");
+  }
+  function speak(msg: string) {
+    stop();
+    warn("");
+    if (!synth) return warn("Speech unavailable. Read the transcript below.");
+    try {
+      const u = new SpeechSynthesisUtterance(msg);
+      const voices = synth
+        .getVoices()
+        .filter((v) => v.lang.startsWith("en") && v.localService);
+      u.voice =
+        voices.find((v) =>
+          /Samantha|Karen|Serena|Victoria|Fiona|Moira|Zira|Tessa|female/i.test(
+            v.name,
+          ),
+        ) ||
+        voices[0] ||
+        null;
+      u.lang = u.voice?.lang || "en-US";
+      u.rate = speed;
+      u.volume = volume;
+      audio.current = u;
+      state("Starting voice");
+      u.onstart = () => {
+        if (audio.current === u) state("Speaking");
+      };
+      u.onend = () => {
+        if (audio.current === u) stop();
+      };
+      u.onerror = () => {
+        if (audio.current === u) {
+          stop();
+          warn("Voice unavailable. Try another browser or use text.");
+        }
+      };
+      timer.current = window.setTimeout(() => {
+        stop();
+        warn("Playback timed out.");
+      }, 60000);
+      synth.speak(u);
+    } catch {
+      stop();
+      warn("Unable to play audio.");
+    }
+  }
+  function send(msg: string) {
+    if (!active || thinking || !msg.trim()) return;
+    stop();
+    warn("");
+    type("");
+    set((p) => turn(p, msg.trim()));
+    const next = turn(s, msg.trim());
+    if (next.phase !== "active") {
+      show(false);
+      return;
+    }
+    state("Thinking");
+    timer.current = window.setTimeout(
+      () => (auto ? speak(next.log.at(-1)!.msg) : state("Ready")),
+      680,
+    );
+  }
+  function mic() {
+    if (rec.current) {
+      stop();
+      return;
+    }
+    stop();
+    warn("");
+    if (!Recognition)
+      return warn("Speech recognition unavailable. Please type below.");
+    try {
+      const r = new Recognition();
+      rec.current = r;
+      r.lang = "en-US";
+      state("Listening");
+      r.onresult = (e: any) => {
+        if (rec.current === r && e.results[0].isFinal) {
+          const msg = e.results[0][0].transcript;
+          stop();
+          send(msg);
+        }
+      };
+      r.onerror = (e: any) => {
+        if (rec.current === r) {
+          stop();
+          warn(
+            e.error === "not-allowed"
+              ? "Microphone blocked. Allow access in site settings or type below."
+              : "Speech input unavailable (" + e.error + "). Try typing.",
+          );
+        }
+      };
+      r.onend = () => {
+        if (rec.current === r) {
+          rec.current = null;
+          state("Ready");
+        }
+      };
+      r.start();
+    } catch {
+      stop();
+      warn("Microphone unavailable. Please type below.");
+    }
+  }
+  function phase(phase: string) {
+    window.scrollTo(0, 0);
+    stop();
+    show(false);
+    warn("");
+    set({ ...s, phase });
+  }
+  const metrics = (
+    <>
+      {[MessagesSquare, ShieldCheck, HandHeart].map((Icon, i) => (
+        <div className="metric" key={i}>
+          <div className="row">
+            <Icon />
+            {["Communication", "Consent", "Dignity"][i]}
+            <b className="push">{count ? scores[i] + "%" : "—"}</b>
+          </div>
+          <progress max="100" value={scores[i]} />
+        </div>
+      ))}
+    </>
+  );
+  const transcript = s.log
+    .slice(0, thinking ? -1 : undefined)
+    .map(({ who, msg, time, tags }, i) => (
+      <div key={i} className={"line " + who}>
+        {who === "Margaret" && <i className="mini" />}
+        <div>
+          <small>
+            {who}　{clock(time)}{" "}
+            {who === "Margaret" && active && (
+              <button
+                disabled={thinking}
+                aria-label="Replay response"
+                onClick={() => speak(msg)}
+              >
+                <Volume2 />
+              </button>
+            )}
+          </small>
+          <div className="bubble">{msg}</div>
+          {done && <small>{tags.join(" · ")}</small>}
+        </div>
+      </div>
+    ));
+  return (
+    <>
+      <header inert={!active && !done}>
+        <nav className="row">
+          <strong className="row">
+            <i>
+              <HeartPulse />
+            </i>
+            CareSim <em>AI</em>
+          </strong>
+          <span className="push pill">
+            {active ? "●　Session live" : done ? "Completed" : "Paused"}
+          </span>
+          <b className="row">
+            <Timer />
+            {clock(s.seconds)}
+          </b>
+          {active && (
+            <button aria-label="Pause session" onClick={() => phase("paused")}>
+              <Pause />
+            </button>
+          )}
+          {!done && (
+            <button className="end" onClick={() => phase("done")}>
+              <Square />
+              End session
+            </button>
+          )}
+        </nav>
+      </header>
+      <main inert={!active && !done}>
+        <div className="row title">
+          <div>
+            <small className="label">
+              <Sun /> PERSONAL CARE　 /　 SCENARIO 01
+            </small>
+            <h1>{done ? "Session feedback" : "Morning shower"}</h1>
+            <p>
+              {done
+                ? "Rule-based assessment · " +
+                  count +
+                  " student turns · Consent " +
+                  s.consent
+                : "Support Margaret with her morning routine while respecting her choices."}
+            </p>
+          </div>
+          {done && (
+            <button
+              className="green push"
+              onClick={() => {
+                type("");
+                set(start((s.i + 1) % concerns.length));
+              }}
+            >
+              <RotateCcw />
+              Restart
+            </button>
+          )}
+        </div>
+        {done ? (
+          <div className="review">
+            <section>
+              <h2>Overall score　{total} / 100</h2>
+              {metrics}
+              <h3>What went well</h3>
+              <p>
+                {groups
+                  .flat()
+                  .filter((t) => tags.has(t))
+                  .join(" · ") || "No positive signals recorded yet."}
+              </p>
+              <h3>Practise next</h3>
+              <p>
+                {groups
+                  .flat()
+                  .filter((t) => !tags.has(t))
+                  .join(" · ") || "Keep checking preferences as they change."}
+              </p>
+              <h3>Try saying</h3>
+              <p>
+                {s.harm || s.consent === "Refused"
+                  ? "“I respect your decision. We can stop here.”"
+                  : !tags.has("Privacy")
+                    ? "“Would you like me to wait outside for privacy?”"
+                    : "“What would make this feel more comfortable?”"}
+              </p>
+              <h3>Recommendation</h3>
+              <p>
+                {s.harm
+                  ? "Review the pressure markers with your trainer before retrying."
+                  : "Check your examples alongside the transcript. A respected refusal is a good outcome."}
+              </p>
+            </section>
+            <section>
+              <h2>Conversation review</h2>
+              {transcript}
+            </section>
+          </div>
+        ) : (
+          <div className="grid">
+            <section className="resident">
+              <div className="photo">
+                <div
+                  role="img"
+                  aria-label="Animated portrait of Margaret"
+                  className={
+                    "face " +
+                    status +
+                    (["Comfortable", "Relieved"].includes(s.mood)
+                      ? " smile"
+                      : "")
+                  }
+                >
+                  <i />
+                  <em />
+                </div>
+                <span className="badge">
+                  <AudioLines />
+                  {status}
+                </span>
+                <div className="caption">
+                  Margaret<small>82 years old　·　Resident</small>
+                </div>
+              </div>
+              <article>
+                <h2>Resident profile</h2>
+                <p>
+                  Margaret has mild memory loss. She values independence and
+                  prefers familiar routines.
+                </p>
+                <hr />
+                <div className="row">
+                  <Smile />
+                  Mood<span className="push amber">{s.mood}</span>
+                </div>
+                <div className="row">
+                  <LockKeyhole />
+                  Consent<b className="push">{s.consent}</b>
+                </div>
+              </article>
+            </section>
+            <section className="conversation">
+              <div className="row bar">
+                <h2>
+                  <MessageCircle />
+                  Conversation
+                </h2>
+                <button
+                  className="push"
+                  aria-label="Toggle automatic voice"
+                  aria-pressed={auto}
+                  onClick={() => {
+                    if (!thinking) stop();
+                    toggle(!auto);
+                  }}
+                >
+                  {auto ? <Volume2 /> : <VolumeX />}
+                </button>
+                <button
+                  aria-label="Voice settings"
+                  onClick={() => show(!settings)}
+                >
+                  <SlidersHorizontal />
+                </button>
+              </div>
+              {settings && (
+                <article className="settings">
+                  <label>
+                    Speed {speed}×{" "}
+                    <input
+                      type="range"
+                      min=".6"
+                      max="1.4"
+                      step=".1"
+                      value={speed}
+                      onChange={(e) => rate(+e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Volume {Math.round(volume * 100)}%{" "}
+                    <input
+                      type="range"
+                      value={volume}
+                      min="0"
+                      max="1"
+                      step=".1"
+                      onChange={(e) => level(+e.target.value)}
+                    />
+                  </label>
+                  <small>
+                    Applies to next playback. Browser speech may use online
+                    services. Use fictional details.
+                  </small>
+                </article>
+              )}
+              <div ref={chat} className="chat" aria-live="polite">
+                <small className="divider">Session started</small>
+                {transcript}
+                {thinking && <p>Margaret is thinking…</p>}
+              </div>
+              <article className="controls">
+                {error && <p role="alert">{error}</p>}
+                {!Recognition && (
+                  <small>Speech input unavailable here. Use text.</small>
+                )}
+                <div className="row voice">
+                  <button
+                    disabled={thinking || !Recognition}
+                    className="green"
+                    title="Browser recognition may send audio online"
+                    onClick={mic}
+                  >
+                    {listening ? <Square /> : <Mic />}
+                    {listening ? "Stop listening" : "Start microphone"}
+                  </button>
+                  {speaking || status === "Starting voice" ? (
+                    <button onClick={stop}>
+                      <Square />
+                      Stop speaking
+                    </button>
+                  ) : (
+                    <small>
+                      {listening
+                        ? "Listening…"
+                        : auto
+                          ? "Voice on"
+                          : "Voice off"}
+                    </small>
+                  )}
+                </div>
+                <form
+                  className="row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    send(text);
+                  }}
+                >
+                  <input
+                    placeholder="Type your message…"
+                    aria-label="Message"
+                    value={text}
+                    maxLength={500}
+                    onChange={(e) => type(e.target.value)}
+                  />
+                  <button
+                    className="green"
+                    disabled={thinking || !text.trim()}
+                    aria-label="Send"
+                  >
+                    <Send />
+                  </button>
+                </form>
+              </article>
+            </section>
+            <aside>
+              <section>
+                <article>
+                  <h2>
+                    <ClipboardCheck />
+                    Live assessment
+                  </h2>
+                  {metrics}
+                  <hr />
+                  <div className="row">
+                    Your turns<b className="push">{count}</b>
+                  </div>
+                  <small>
+                    Based on language cues. Full feedback appears when you end
+                    the session.
+                  </small>
+                </article>
+              </section>
+              <section className="tip">
+                <article>
+                  <h2>
+                    <Lightbulb />
+                    Practice tip
+                  </h2>
+                  <p>
+                    {s.harm
+                      ? "Give Margaret space. Acknowledge the pressure and accept her answer."
+                      : s.promise
+                        ? "Check what Margaret wants next. An accepted offer is not consent to shower."
+                        : count
+                          ? "Listen for her concern and offer a specific choice."
+                          : "Introduce yourself and ask how Margaret feels before discussing personal care."}
+                  </p>
+                </article>
+              </section>
+            </aside>
+          </div>
+        )}
+        <footer>
+          <HeartHandshake />
+          Educational simulation only · Not for clinical decision-making
+        </footer>
+      </main>
+      {!active && !done && (
+        <div className="overlay">
+          <section role="dialog" aria-modal="true">
+            <h2>
+              {s.phase === "support" ? "Let’s take a moment" : "Session paused"}
+            </h2>
+            <p>
+              {s.phase === "support"
+                ? "This may be stressful. Please speak with your trainer or supervisor for support. The simulation is on hold. Return only when you feel ready."
+                : "Take your time. Your conversation is saved in this tab. Speak to your trainer if you need support."}
+            </p>
+            <div className="row">
+              <button
+                className="green"
+                autoFocus
+                onClick={() => phase("active")}
+              >
+                I’m ready to resume
+              </button>
+              {s.phase === "support" && (
+                <button onClick={() => phase("paused")}>Stay paused</button>
+              )}
+              <button onClick={() => phase("done")}>End session</button>
+            </div>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

@@ -1,0 +1,21 @@
+{
+  "name": "caresim",
+  "version": "1.0.0",
+  "description": "Local elderly care communication simulator",
+  "scripts": {
+    "test": "node --test tests.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build"
+  },
+  "type": "module",
+  "dependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "private": true
+}
