@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { start, assess, groups, concerns, type Session } from "./engine.ts";
 import "./style.css";
+import { hindiClip } from "./hindiAudio";
+import { hindiPreview } from "./languages.ts";
 import { hindiVoices, loadHindi, voiceId } from "./voice.ts";
 import { begin, respond, locales, type Locale } from "./languages.ts";
 type Sample = { engine: number; voice?: number; recognition?: number };
@@ -100,6 +102,7 @@ function App() {
     update();
     return () => synth.removeEventListener("voiceschanged", update);
   }, [hi]);
+  const clip = useRef<HTMLAudioElement | null>(null);
   const audio = useRef<SpeechSynthesisUtterance | null>(null),
     rec = useRef<any>(null),
     timer = useRef(0),
@@ -138,13 +141,16 @@ function App() {
     rec.current = null;
     mic?.abort();
     audio.current = null;
+    const current = clip.current;
+    clip.current = null;
+    current?.pause();
     synth?.cancel();
     state("Ready");
   }
   async function speak(msg: string, started?: number, index?: number) {
     stop();
     warn("");
-    if (!synth) return warn("Speech unavailable. Read the transcript below.");
+
     try {
       if (volume === 0) {
         show(true);
@@ -152,6 +158,47 @@ function App() {
         return;
       }
       state("Starting voice");
+      const src = hi && !preferred ? hindiClip(msg) : null;
+      if (src) {
+        const player = new Audio(src);
+        clip.current = player;
+        player.volume = volume;
+        player.defaultPlaybackRate = player.playbackRate = speed;
+        const failed = () => {
+          if (clip.current !== player) return;
+          stop();
+          warn(
+            "Tap the speaker to replay Hindi audio, or choose a device voice in Voice settings.",
+          );
+        };
+        player.onerror = failed;
+        player.onended = () => {
+          if (clip.current === player) stop();
+        };
+        player.onplaying = () => {
+          if (clip.current !== player) return;
+          clearTimeout(timer.current);
+          state("Speaking");
+          if (started !== undefined && index !== undefined) {
+            const voice = performance.now() - started;
+            measure((old) =>
+              old.map((item, i) =>
+                i === index && item.voice === undefined
+                  ? { ...item, voice }
+                  : item,
+              ),
+            );
+          }
+        };
+        timer.current = window.setTimeout(failed, 10000);
+        await player.play().catch(failed);
+        return;
+      }
+      if (!synth) {
+        stop();
+        warn("Speech unavailable. Read the transcript below.");
+        return;
+      }
       const request = new AbortController();
       loading.current = request;
       let choices: SpeechSynthesisVoice[] = [];
@@ -199,7 +246,14 @@ function App() {
       }
       const play = (attempt: number) => {
         if (request.signal.aborted) return;
-        const u = new SpeechSynthesisUtterance(msg);
+        const u = new SpeechSynthesisUtterance(
+          hi
+            ? msg
+                .normalize("NFC")
+                .replace(/[?？।!]/g, ". ")
+                .trim()
+            : msg,
+        );
         u.voice = choices[attempt] ?? null;
         u.lang = hi ? "hi-IN" : u.voice?.lang || locale;
         const fail = () => {
@@ -628,11 +682,7 @@ function App() {
                           selectVoice(e.target.value);
                         }}
                       >
-                        <option value="">
-                          Auto ·{" "}
-                          {available.find((v) => v.localService)?.name ??
-                            "Local Hindi"}
-                        </option>
+                        <option value="">Hindi · Built-in</option>
                         {available.map((v) => (
                           <option key={voiceId(v)} value={voiceId(v)}>
                             {v.name} · {v.localService ? "Device" : "Online"}
@@ -641,15 +691,13 @@ function App() {
                       </select>
                       <button
                         disabled={thinking || listening}
-                        onClick={() =>
-                          speak("नमस्ते। मैं मार्गरेट हूँ। क्या आप मेरी आवाज़ सुन पा रहे हैं?")
-                        }
+                        onClick={() => speak(hindiPreview)}
                       >
                         Test voice
                       </button>
                       <small>
-                        Online voices send reply text to the browser’s speech
-                        provider.
+                        Built-in audio omits personal names. Online voices send
+                        text to the browser’s provider.
                       </small>
                     </div>
                   )}
@@ -718,7 +766,9 @@ function App() {
                             className="voiceLink"
                             onClick={() => show(!settings)}
                           >
-                            {chosen?.name ?? "Choose Hindi voice"}
+                            {preferred
+                              ? (chosen?.name ?? "Hindi voice")
+                              : "Hindi · Built-in"}
                           </button>
                         ) : (
                           "Voice on"

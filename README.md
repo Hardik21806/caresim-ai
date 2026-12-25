@@ -37,7 +37,9 @@ Select **End session** to review your scores, examples from the transcript and a
 
 ### Practise in Hindi
 
-Choose **हिन्दी · भारत** before sending a message. Try “नमस्ते, मेरा नाम रीना है”, “कोई जल्दी नहीं है”, “क्या मैं गरम तौलिया लाऊँ?” and “क्या आप नहाना चाहेंगी?” in a fresh session. Use “मुझे बहुत तनाव है” to check the support interruption. Hindi dialogue uses a limited phrase set. Navigation and scoring labels remain English. Speech depends on device support. Open **Voice settings** and select **Test voice**. Automatic playback prefers a device Hindi voice. If only online voices are listed, explicitly select one to allow the browser to process reply text online. If no Hindi voices are available, enable Hindi speech on the device and try again. The text transcript remains available.
+Choose **हिन्दी · भारत** before sending a message. Try “नमस्ते, मेरा नाम रीना है”, “कोई जल्दी नहीं है”, “क्या मैं गरम तौलिया लाऊँ?” and “क्या आप नहाना चाहेंगी?” in a fresh session. Use “मुझे बहुत तनाव है” to check the support interruption. Hindi dialogue uses a limited phrase set. Navigation and scoring labels remain English. Speech depends on device support. Open **Voice settings** and select **Test voice**. **Hindi · Built-in** plays pre-generated Hindi speech, including when the device has no Hindi speech engine. Dynamic names appear in the transcript and are omitted from the clips. Select a device or online voice for live synthesis. Online voices may send the text to the browser provider.
+
+Hindi audio credits: [Piper Priyamvada medium](https://huggingface.co/rhasspy/piper-voices/blob/main/hi/hi_IN/priyamvada/medium/MODEL_CARD), trained by PravalX using AI4Bharat data. The fictional training lines were synthesised locally, punctuation normalised and encoded to MP3. The bundled clips are provided for noncommercial practice under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Review or replace these clips before commercial use.
 
 ## How Margaret responds
 

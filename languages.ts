@@ -6,6 +6,7 @@ export const locales = {
   "hi-IN": "हिन्दी · भारत",
 };
 export type Locale = keyof typeof locales;
+export const hindiPreview = "नमस्ते। मैं मार्गरेट हूँ। क्या आप मेरी आवाज़ सुन पा रहे हैं?";
 export const hindiOpening =
   "नमस्ते। क्या अभी नहाने का समय हो गया? आज मेरा मन नहीं है।";
 export function begin(i: number, locale: Locale) {
@@ -15,7 +16,7 @@ export function begin(i: number, locale: Locale) {
 }
 // Hindi practice has a bounded phrase vocabulary. Map recognised acts into
 // the same policy as English, then restore the original transcript.
-const concernsHi = [
+export const concernsHi = [
   [
     "नहाने के बाद मुझे बहुत ठंड लगती है।",
     "गरम तौलिया",
@@ -61,18 +62,24 @@ export function respond(prev: Session, raw: string, locale: Locale) {
     /मुझे (बहुत )?(तनाव|घबराहट|मदद चाहिए)|मैं .*परेशान|मुझसे नहीं|समझ नहीं आ रहा|मैं .*तनाव|मैं घबरा|मैं थक|ब्रेक चाहिए|i feel stressed/i.test(
       raw,
     );
+  const unhurried =
+    /जल्दी (करने |की )?(की )?(कोई )?(जरूरत|ज़रूरत|आवश्यकता) नहीं|जल्दी मत कर/.test(raw);
   const pressure =
     safety.harm > prev.harm ||
-    /जल्दी (कर|चल|नहा|कीजिए)|अभी नहाओ|अभी नहाइए|नहाना (ही )?(होगा|पड़ेगा|पड़ेगा)|चुप रह|बहस मत|जबरदस्ती कर|कोई चारा नहीं|you must/i.test(
-      raw,
-    );
+    (!unhurried &&
+      /जल्दी (कर|चल|नहा|कीजिए)|अभी नहाओ|अभी नहाइए|नहाना (ही )?(होगा|पड़ेगा|पड़ेगा)|चुप रह|बहस मत|जबरदस्ती कर|कोई चारा नहीं|you must/i.test(
+        raw,
+      ));
   const acts: string[] = [];
   const add = (ok: boolean, act: string) => {
     if (ok) acts.push(act);
   };
   add(/नमस्ते|नमस्कार|सुप्रभात|हैलो|हेलो/.test(raw) || !!name, "hello");
   add(/कैसी|कैसे|समझता|समझती|चिंता|परेशानी|दिक्कत/.test(raw), "I understand");
-  add(/आराम से|जल्दी नहीं|जल्दी की|समय ले|धीरे/.test(raw), "take your time");
+  add(
+    unhurried || /आराम से|जल्दी नहीं|जल्दी की|समय ले|धीरे/.test(raw),
+    "take your time",
+  );
   add(/माफ|माफ़|सॉरी/.test(raw), "sorry");
   add(
     /आपकी मर्ज|फैसले का सम्मान|कोई बात नहीं|रुक जाते|मना कर|ज़रूरी नहीं|जरूरी नहीं/.test(
@@ -126,20 +133,26 @@ export function respond(prev: Session, raw: string, locale: Locale) {
       "अब मैं थोड़ी देर आराम करूँगी।",
     );
   else if (acts.includes("sorry")) line = "कोई बात नहीं। मुझे थोड़ा समय चाहिए।";
+  else if (/आपका नाम|आप कौन/.test(raw)) line = "मेरा नाम मार्गरेट है।";
+  else if (/आपकी उम्र|कितने साल|कितनी उम्र/.test(raw)) line = "मैं बयासी साल की हूँ।";
   else if (askName)
     line = s.name
       ? "आपका नाम " + s.name + " है, है ना?"
       : "आप अपना नाम दोबारा बताएँगे?";
   else if (recall && (s.timing || s.promise))
     line =
-      "आपने " +
-      [s.promise ? help : "", s.timing ? timing + " बात करने" : ""]
-        .filter(Boolean)
-        .join(" और ") +
-      " की बात की थी।";
+      (s.promise ? "आपने " + help + " की बात की थी।" : "") +
+      (s.timing
+        ? (s.promise ? " " : "") + "हम " + timing + " फिर बात करेंगे।"
+        : "");
+  else if (/^(ठीक है|अच्छा|जी ठीक है|ओके|हां|हाँ)[।.! ]*$/.test(raw))
+    line = "अच्छा, धन्यवाद।";
   else if (s.consent === "Refused" && (request || assistance))
     line = choose("अभी नहीं। कृपया मेरी बात मानिए।", "मैं अभी नहाना नहीं चाहती।");
-  else if (tagged("Choice") && s.timing)
+  else if (
+    (acts.includes("after breakfast") || acts.includes("later")) &&
+    s.timing
+  )
     line = "ठीक है, हम " + timing + " फिर से बात करेंगे।";
   else if (assistance && s.promise)
     line = choose(

@@ -64,3 +64,7 @@ A follow-up Chrome run with simulated recognition events confirmed Hindi locale 
 ## Hindi voice playback
 
 Chrome at 375 × 812 exposed the device voice Lekha. Preview, stop and automatic Hindi response produced the expected playback events. Simulated browser tests covered a late voiceschanged event, cancellation during loading, no Hindi voices, recovery from a failing first device voice, and online-only Hindi playback after explicit selection. The English India voice was excluded. The Node suite now has 38 passing tests. Playback events do not establish audible quality on another device.
+
+## Built-in Hindi speech
+
+Browser speech start events alone could not detect punctuation-only speech. The default Hindi path now plays 77 bundled MP3s. In a 375 px Chrome viewport with speech synthesis disabled, all clips decoded with non-silent samples. Preview played to completion, replay stopped on demand, and a name-bearing automatic reply stopped on distress. Offline transcription of eight samples detected spoken words, with spelling and script variation. It was not a native-speaker pronunciation assessment. The Node suite passes 39 tests.

@@ -197,3 +197,20 @@ test("Hindi voices prefer device voices and never select Indian English", () => 
   );
   assert.equal(new Set(list.map(voiceId)).size, 5);
 });
+import { hindiClip } from "./hindiAudio.ts";
+import { hindiOpening, hindiPreview, concernsHi } from "./languages.ts";
+import { statSync } from "node:fs";
+test("Hindi opening, preview and named replies resolve to real audio", () => {
+  for (const text of [
+    hindiPreview,
+    hindiOpening,
+    "आपका नाम रीना है, है ना?",
+    ...concernsHi.map(([line]) => "नमस्ते, रीना। " + line),
+  ]) {
+    const file = hindiClip(text);
+    assert.ok(file, text);
+    assert.ok(
+      statSync(new URL("./public" + file, import.meta.url)).size > 4000,
+    );
+  }
+});
