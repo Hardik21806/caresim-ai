@@ -666,3 +666,40 @@ footer {
     flex-wrap: wrap;
   }
 }
+.voicepick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+.voicepick select {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--green);
+  background: white;
+  padding: 7px;
+  font: inherit;
+}
+.voicepick small {
+  grid-column: 1/-1;
+}
+.voicepick button {
+  font-size: 13px;
+  padding: 8px;
+}
+.settings {
+  max-height: 46%;
+  overflow: auto;
+}
+.voice small {
+  max-width: 46%;
+  overflow-wrap: anywhere;
+}
+.voiceLink {
+  border: 0;
+  padding: 4px;
+  text-decoration: underline;
+  color: var(--green);
+  background: transparent;
+}

@@ -37,7 +37,7 @@ Select **End session** to review your scores, examples from the transcript and a
 
 ### Practise in Hindi
 
-Choose **हिन्दी · भारत** before sending a message. Try “नमस्ते, मेरा नाम रीना है”, “कोई जल्दी नहीं है”, “क्या मैं गरम तौलिया लाऊँ?” and “क्या आप नहाना चाहेंगी?” in a fresh session. Use “मुझे बहुत तनाव है” to check the support interruption. Hindi dialogue uses a limited phrase set. Navigation and scoring labels remain English. Speech depends on device support. A compatible local Hindi voice is required for spoken Hindi replies.
+Choose **हिन्दी · भारत** before sending a message. Try “नमस्ते, मेरा नाम रीना है”, “कोई जल्दी नहीं है”, “क्या मैं गरम तौलिया लाऊँ?” and “क्या आप नहाना चाहेंगी?” in a fresh session. Use “मुझे बहुत तनाव है” to check the support interruption. Hindi dialogue uses a limited phrase set. Navigation and scoring labels remain English. Speech depends on device support. Open **Voice settings** and select **Test voice**. Automatic playback prefers a device Hindi voice. If only online voices are listed, explicitly select one to allow the browser to process reply text online. If no Hindi voices are available, enable Hindi speech on the device and try again. The text transcript remains available.
 
 ## How Margaret responds
 

@@ -182,3 +182,18 @@ test("Mixed-language safety overrides stay active", () => {
     "Refused",
   );
 });
+
+import { hindiVoices, voiceId } from "./voice.ts";
+test("Hindi voices prefer device voices and never select Indian English", () => {
+  const list = ["en-IN", "hi_IN", "hi-IN", "HI-in", "hin"].map((lang, i) => ({
+    name: ["Veena", "Ravi", "Swara", "Lekha", "Unknown"][i],
+    lang,
+    voiceURI: "default",
+    localService: i !== 2,
+  }));
+  assert.deepEqual(
+    hindiVoices(list).map((v) => v.name),
+    ["Lekha", "Ravi", "Swara"],
+  );
+  assert.equal(new Set(list.map(voiceId)).size, 5);
+});

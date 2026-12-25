@@ -60,3 +60,7 @@ Node 24.14.1 and desktop Google Chrome on macOS, local Vite server. Engine tests
 The recognition and playback measurements refer to different stages. No physical microphone-to-speaker latency was measured. No customer data, paid model calls or provider sessions were used. Naturalness, pronunciation and accent quality remain human review tasks.
 
 A follow-up Chrome run with simulated recognition events confirmed Hindi locale selection, empty-result guidance, a single turn from duplicate final callbacks, and recovery after the 25-second timeout using a controlled clock. The refreshed three-minute demo uses a real Chrome recording with typed input, edited pauses and separate narration.
+
+## Hindi voice playback
+
+Chrome at 375 × 812 exposed the device voice Lekha. Preview, stop and automatic Hindi response produced the expected playback events. Simulated browser tests covered a late voiceschanged event, cancellation during loading, no Hindi voices, recovery from a failing first device voice, and online-only Hindi playback after explicit selection. The English India voice was excluded. The Node suite now has 38 passing tests. Playback events do not establish audible quality on another device.

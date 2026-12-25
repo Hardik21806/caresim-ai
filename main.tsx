@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { start, assess, groups, concerns, type Session } from "./engine.ts";
 import "./style.css";
+import { hindiVoices, loadHindi, voiceId } from "./voice.ts";
 import { begin, respond, locales, type Locale } from "./languages.ts";
 type Sample = { engine: number; voice?: number; recognition?: number };
 function median(list: Sample[], key: keyof Sample) {
@@ -86,6 +87,19 @@ function App() {
     [speed, rate] = useState(0.9),
     [volume, level] = useState(1),
     [settings, show] = useState(false);
+  const [available, updateVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [preferred, selectVoice] = useState("");
+  const loading = useRef<AbortController | null>(null);
+  const chosen =
+    available.find((v) => voiceId(v) === preferred) ??
+    available.find((v) => v.localService);
+  useEffect(() => {
+    if (!synth || !hi) return;
+    const update = () => updateVoices(hindiVoices(synth.getVoices()));
+    synth.addEventListener("voiceschanged", update);
+    update();
+    return () => synth.removeEventListener("voiceschanged", update);
+  }, [hi]);
   const audio = useRef<SpeechSynthesisUtterance | null>(null),
     rec = useRef<any>(null),
     timer = useRef(0),
@@ -117,6 +131,8 @@ function App() {
     if (chat.current) chat.current.scrollTop = chat.current.scrollHeight;
   }, [s.log, thinking, active]);
   function stop() {
+    loading.current?.abort();
+    loading.current = null;
     clearTimeout(timer.current);
     const mic = rec.current;
     rec.current = null;
@@ -125,65 +141,121 @@ function App() {
     synth?.cancel();
     state("Ready");
   }
-  function speak(msg: string, started?: number, index?: number) {
+  async function speak(msg: string, started?: number, index?: number) {
     stop();
     warn("");
     if (!synth) return warn("Speech unavailable. Read the transcript below.");
     try {
-      const u = new SpeechSynthesisUtterance(msg);
-      const voices = synth
-        .getVoices()
-        .filter((v) => v.lang.startsWith(hi ? "hi" : "en") && v.localService);
-      if (hi && !voices.length) {
-        warn(
-          "हिन्दी आवाज़ उपलब्ध नहीं है। Please read the text or install a local Hindi voice.",
-        );
+      if (volume === 0) {
+        show(true);
+        warn("Volume is muted. Raise the volume to hear Margaret.");
         return;
       }
-      const match = voices.filter(
-        (v) => v.lang.replace("_", "-").toLowerCase() === locale.toLowerCase(),
-      );
-      u.voice =
-        match.find((v) =>
-          /Samantha|Fiona|Veena|Lekha|Neerja|Zira|female/i.test(v.name),
-        ) ||
-        match[0] ||
-        voices.find((v) =>
-          /Samantha|Karen|Serena|Victoria|Fiona|Moira|Zira|Tessa|female/i.test(
-            v.name,
-          ),
-        ) ||
-        voices[0] ||
-        null;
-      u.lang = u.voice?.lang || locale;
-      u.rate = speed;
-      u.volume = volume;
-      audio.current = u;
       state("Starting voice");
-      u.onstart = () => {
-        if (audio.current !== u) return;
-        state("Speaking");
-        if (started !== undefined && index !== undefined) {
-          const voice = performance.now() - started;
-          measure((old) =>
-            old.map((item, i) => (i === index ? { ...item, voice } : item)),
-          );
-        }
-      };
-      u.onend = () => {
-        if (audio.current === u) stop();
-      };
-      u.onerror = () => {
-        if (audio.current === u) {
+      const request = new AbortController();
+      loading.current = request;
+      let choices: SpeechSynthesisVoice[] = [];
+      if (hi) {
+        let list = hindiVoices(synth.getVoices());
+        if (
+          !list.some((v) => v.localService || voiceId(v) === preferred) &&
+          (!list.length || !available.length)
+        )
+          list = await loadHindi(synth, request.signal);
+        if (request.signal.aborted) return;
+        updateVoices(list);
+        const manual = list.find((v) => voiceId(v) === preferred);
+        choices = manual ? [manual] : list.filter((v) => v.localService);
+        if (!choices.length) {
           stop();
-          warn("Voice unavailable. Try another browser or use text.");
+          show(true);
+          warn(
+            list.length
+              ? "Only online Hindi voices are available. Choose one above, then tap Test voice."
+              : "No Hindi voice found. Enable a Hindi voice on your device, then tap Test voice.",
+          );
+          return;
+        }
+      } else {
+        const voices = synth
+          .getVoices()
+          .filter((v) => v.lang.startsWith("en") && v.localService);
+        const match = voices.filter(
+          (v) =>
+            v.lang.replace("_", "-").toLowerCase() === locale.toLowerCase(),
+        );
+        const best =
+          match.find((v) =>
+            /Samantha|Fiona|Veena|Lekha|Neerja|Zira|female/i.test(v.name),
+          ) ||
+          match[0] ||
+          voices.find((v) =>
+            /Samantha|Karen|Serena|Victoria|Fiona|Moira|Zira|Tessa|female/i.test(
+              v.name,
+            ),
+          ) ||
+          voices[0];
+        if (best) choices = [best];
+      }
+      const play = (attempt: number) => {
+        if (request.signal.aborted) return;
+        const u = new SpeechSynthesisUtterance(msg);
+        u.voice = choices[attempt] ?? null;
+        u.lang = hi ? "hi-IN" : u.voice?.lang || locale;
+        const fail = () => {
+          if (audio.current !== u) return;
+          if (hi && attempt + 1 < choices.length) {
+            audio.current = null;
+            clearTimeout(timer.current);
+            synth.cancel();
+            play(attempt + 1);
+            return;
+          }
+          stop();
+          if (hi) show(true);
+          warn(
+            hi
+              ? "Hindi playback failed. Try a different Hindi voice or tap Test voice to retry."
+              : "Voice unavailable. Try another browser or use text.",
+          );
+        };
+        u.rate = speed;
+        u.volume = volume;
+        audio.current = u;
+        state("Starting voice");
+        let didStart = false;
+        u.onstart = () => {
+          didStart = true;
+          if (audio.current !== u) return;
+          clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => {
+            if (audio.current === u) {
+              stop();
+              warn("Playback timed out.");
+            }
+          }, 60000);
+          state("Speaking");
+          if (started !== undefined && index !== undefined) {
+            const voice = performance.now() - started;
+            measure((old) =>
+              old.map((item, i) => (i === index ? { ...item, voice } : item)),
+            );
+          }
+        };
+        u.onend = () => {
+          if (hi && !didStart) return fail();
+          if (audio.current === u) stop();
+        };
+        u.onerror = fail;
+        timer.current = window.setTimeout(fail, 8000);
+        try {
+          if (synth.paused) synth.resume();
+          synth.speak(u);
+        } catch {
+          fail();
         }
       };
-      timer.current = window.setTimeout(() => {
-        stop();
-        warn("Playback timed out.");
-      }, 60000);
-      synth.speak(u);
+      play(0);
     } catch {
       stop();
       warn("Unable to play audio.");
@@ -531,6 +603,7 @@ function App() {
                 </button>
                 <button
                   aria-label="Voice settings"
+                  aria-expanded={settings}
                   onClick={() => show(!settings)}
                 >
                   <SlidersHorizontal />
@@ -538,6 +611,48 @@ function App() {
               </div>
               {settings && (
                 <article className="settings">
+                  {hi && (
+                    <div className="voicepick">
+                      <select
+                        aria-label="Hindi voice"
+                        value={
+                          preferred &&
+                          available.some((v) => voiceId(v) === preferred)
+                            ? preferred
+                            : ""
+                        }
+                        disabled={thinking || listening}
+                        onChange={(e) => {
+                          stop();
+                          warn("");
+                          selectVoice(e.target.value);
+                        }}
+                      >
+                        <option value="">
+                          Auto ·{" "}
+                          {available.find((v) => v.localService)?.name ??
+                            "Local Hindi"}
+                        </option>
+                        {available.map((v) => (
+                          <option key={voiceId(v)} value={voiceId(v)}>
+                            {v.name} · {v.localService ? "Device" : "Online"}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        disabled={thinking || listening}
+                        onClick={() =>
+                          speak("नमस्ते। मैं मार्गरेट हूँ। क्या आप मेरी आवाज़ सुन पा रहे हैं?")
+                        }
+                      >
+                        Test voice
+                      </button>
+                      <small>
+                        Online voices send reply text to the browser’s speech
+                        provider.
+                      </small>
+                    </div>
+                  )}
                   <label>
                     Speed {speed}×{" "}
                     <input
@@ -595,11 +710,22 @@ function App() {
                     </button>
                   ) : (
                     <small>
-                      {listening
-                        ? "Listening…"
-                        : auto
-                          ? "Voice on"
-                          : "Voice off"}
+                      {listening ? (
+                        "Listening…"
+                      ) : auto ? (
+                        hi ? (
+                          <button
+                            className="voiceLink"
+                            onClick={() => show(!settings)}
+                          >
+                            {chosen?.name ?? "Choose Hindi voice"}
+                          </button>
+                        ) : (
+                          "Voice on"
+                        )
+                      ) : (
+                        "Voice off"
+                      )}
                     </small>
                   )}
                 </div>
