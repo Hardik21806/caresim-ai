@@ -19,6 +19,12 @@ Margaret is 82. She’s unsure about her morning shower, and you’re the care w
 | [Architecture diagrams](docs/architecture.md) | Follow the working browser pipeline and a proposed production version. |
 | [Provider brief](docs/providers.md) | Compare three avatar services on cost, response speed and reported quality. |
 
+## Microphone demonstration
+
+[Open the microphone-only view](https://caresim-ai-gilt.vercel.app/?voice=only) · [Follow the timed script](DEMO_SCRIPT.md) · [Run local Whisper](lab/README.md#5--optional-local-microphone-mode)
+
+The three-minute recording uses a virtual microphone with fictional speech and local Whisper. The student turns are transcribed from audio. The public microphone view uses browser speech recognition.
+
 ## Try a one-minute session
 
 Open the [live simulator](https://caresim-ai-gilt.vercel.app/) in desktop Chrome. Type a message or select **Start microphone** and speak one sentence. Recognised speech is sent automatically.

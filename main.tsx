@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { start, assess, groups, concerns, type Session } from "./engine.ts";
 import "./style.css";
+import { offline, micOnly, capture } from "./offline";
 import { hindiClip } from "./hindiAudio";
 import { hindiPreview } from "./languages.ts";
 import { hindiVoices, loadHindi, voiceId } from "./voice.ts";
@@ -110,7 +111,7 @@ function App() {
   const active = s.phase === "active",
     done = s.phase === "done",
     thinking = status === "Thinking",
-    listening = status === "Listening",
+    listening = status === "Listening" || status === "Transcribing",
     speaking = status === "Speaking",
     count = s.log.filter((l) => l.who === "You").length;
   const { tags, scores, total } = assess(s);
@@ -346,6 +347,36 @@ function App() {
     }
     stop();
     warn("");
+    if (offline) {
+      const controller = new AbortController();
+      rec.current = controller;
+      state("Listening");
+
+      timer.current = window.setTimeout(() => {
+        if (rec.current === controller) {
+          stop();
+          warn("Listening timed out. Please try again.");
+        }
+      }, 25000);
+      let ended = 0;
+      capture(controller.signal, hi, () => {
+        ended = performance.now();
+        state("Transcribing");
+      })
+        .then((msg) => {
+          if (controller.signal.aborted) return;
+          stop();
+          if (msg) send(msg, performance.now() - ended);
+          else warn("No speech detected. Try again.");
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            stop();
+            warn("Check microphone access and the local speech server.");
+          }
+        });
+      return;
+    }
     if (!Recognition)
       return warn("Speech recognition unavailable. Please type below.");
     try {
@@ -541,7 +572,12 @@ function App() {
                 <small>Median time · measured turns in parentheses</small>
                 {(
                   [
-                    ["recognition", "Speech end to transcript"],
+                    [
+                      "recognition",
+                      offline
+                        ? "Capture end to transcript"
+                        : "Speech end to transcript",
+                    ],
                     ["engine", "Dialogue processing"],
                     ["voice", "Submit to voice start"],
                   ] as const
@@ -738,14 +774,18 @@ function App() {
               </div>
               <article className="controls">
                 {error && <p role="alert">{error}</p>}
-                {!Recognition && (
+                {!offline && !Recognition && (
                   <small>Speech input unavailable here. Use text.</small>
                 )}
                 <div className="row voice">
                   <button
-                    disabled={thinking || !Recognition}
+                    disabled={thinking || (!offline && !Recognition)}
                     className="green"
-                    title="Browser recognition may send audio online"
+                    title={
+                      offline
+                        ? "Local speech recognition"
+                        : "Browser recognition may send audio online"
+                    }
                     onClick={mic}
                   >
                     {listening ? <Square /> : <Mic />}
@@ -779,28 +819,40 @@ function App() {
                     </small>
                   )}
                 </div>
-                <form
-                  className="row"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    send(text);
-                  }}
-                >
-                  <input
-                    placeholder={hi ? "यहाँ लिखें…" : "Type your message…"}
-                    aria-label="Message"
-                    value={text}
-                    maxLength={500}
-                    onChange={(e) => type(e.target.value)}
-                  />
-                  <button
-                    className="green"
-                    disabled={thinking || !text.trim()}
-                    aria-label="Send"
+                {micOnly ? (
+                  <small className="voiceHint">
+                    {offline
+                      ? new URLSearchParams(location.search).get("source") ===
+                        "virtual"
+                        ? "Virtual microphone · Local Whisper"
+                        : "Local speech recognition · Whisper"
+                      : "Microphone only"}{" "}
+                    · Speak one turn at a time
+                  </small>
+                ) : (
+                  <form
+                    className="row"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      send(text);
+                    }}
                   >
-                    <Send />
-                  </button>
-                </form>
+                    <input
+                      placeholder={hi ? "यहाँ लिखें…" : "Type your message…"}
+                      aria-label="Message"
+                      value={text}
+                      maxLength={500}
+                      onChange={(e) => type(e.target.value)}
+                    />
+                    <button
+                      className="green"
+                      disabled={thinking || !text.trim()}
+                      aria-label="Send"
+                    >
+                      <Send />
+                    </button>
+                  </form>
+                )}
               </article>
             </section>
             <aside>

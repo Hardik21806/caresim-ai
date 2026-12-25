@@ -703,3 +703,7 @@ footer {
   color: var(--green);
   background: transparent;
 }
+.voiceHint {
+  justify-content: center;
+  text-align: center;
+}

@@ -44,3 +44,18 @@ The [100 cases](cases.json) contain 80 English and 20 Hindi synthetic prompts wi
 Open [the WebRTC diagnostic](https://caresim-ai-gilt.vercel.app/stream.html) and start the stream. Two peer connections exchange a canvas video track in the same tab. Check advancing frame counters and connection time. Stop releases the track and both peers. No audio is sent. This tests video transport separately from the portrait UI.
 
 For a voice comparison, choose a locale before the first turn. Try “Good morning, my name is Alex” and “Would you prefer a warm towel?” or “नमस्ते, मेरा नाम रीना है” and “क्या मैं गरम तौलिया लाऊँ?” Check the transcript, name, pause length and pronunciation. Use the same scenario in fresh tabs. Compare the performance panel after ending each session. A browser voice event confirms playback started, not that a listener found the pronunciation natural.
+
+## 5 · Optional local microphone mode
+
+The [hosted microphone-only view](https://caresim-ai-gilt.vercel.app/?voice=only) uses browser recognition. For the recorded demo, local Whisper handled speech recognition on the same computer as Chrome. No microphone audio was sent to a cloud model.
+
+The optional local server needs Python, NumPy, faster-whisper and a local CTranslate2 Whisper model folder. The recording used multilingual Base, Python 3.13, faster-whisper 1.2.1 and a CPU. Model weights are separate from the source archive. In a Python virtual environment, run from the project root with a local model directory as the final argument.
+
+```sh
+npm ci
+npm run build
+python3 -m pip install faster-whisper==1.2.1 numpy
+python3 lab/voice_server.py /path/to/faster-whisper-base
+```
+
+Open http://127.0.0.1:5216/?voice=offline in Chrome. Allow microphone access and use headphones. A short silence ends each turn. The browser resamples speech to 16 kHz mono and sends it to the loopback server. The server returns text without saving the recording. A 25-second timeout covers capture and transcription. A noisy room can delay silence detection. Close the terminal process after practice. The local recogniser does not control system speech output, which may still depend on browser services.

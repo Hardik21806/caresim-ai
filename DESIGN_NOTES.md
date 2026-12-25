@@ -4,7 +4,7 @@
 
 **Architecture.** Vite serves a single React and TypeScript client. The dashboard, transcript, audio controls, pause dialog and review share one session. The pure engine in engine.ts accepts a session and a turn and returns a new session. This boundary makes the same rules testable without a browser. CSS masks animate eyes and mouth from an original four-frame portrait. Audio playback events control the talking loop. Lip motion is approximate.
 
-**Data flow.** Typed text or a final Web Speech result → distress check → pressure check → positive language cues → context-dependent response → transcript and optional speech. Each microphone instance accepts one final result. A new utterance cancels prior playback. Native speech avoids app-managed audio uploads and paid dependencies, though browser vendors may process speech online.
+**Data flow.** A browser transcript, optional local Whisper transcript or typed text → distress check → pressure check → positive language cues → context-dependent response → transcript and optional speech. Each microphone instance accepts one final result. A new utterance cancels prior playback. The demo sends microphone samples to a local Whisper process. Hosted browser speech may use online services.
 
 **Memory and safety.** Tab storage preserves names, concerns, promises, timing, mood, trust, consent, elapsed seconds and tagged history across refresh. New positive cues build trust. Repetition alone cannot earn consent. A matching offer, prior supportive communication and permission are required for agreement. A firm refusal persists through the exercise. A student distress match suspends roleplay, stops audio and directs the learner to human support. Resume is explicit.
 

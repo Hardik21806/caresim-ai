@@ -59,7 +59,7 @@ Node 24.14.1 and desktop Google Chrome on macOS, local Vite server. Engine tests
 
 The recognition and playback measurements refer to different stages. No physical microphone-to-speaker latency was measured. No customer data, paid model calls or provider sessions were used. Naturalness, pronunciation and accent quality remain human review tasks.
 
-A follow-up Chrome run with simulated recognition events confirmed Hindi locale selection, empty-result guidance, a single turn from duplicate final callbacks, and recovery after the 25-second timeout using a controlled clock. The refreshed three-minute demo uses a real Chrome recording with typed input, edited pauses and separate narration.
+A follow-up Chrome run with simulated recognition events confirmed Hindi locale selection, empty-result guidance, a single turn from duplicate final callbacks, and recovery after the 25-second timeout using a controlled clock. The earlier screen recording used typed input. The microphone recording below supersedes it.
 
 ## Hindi voice playback
 
@@ -68,3 +68,11 @@ Chrome at 375 × 812 exposed the device voice Lekha. Preview, stop and automatic
 ## Built-in Hindi speech
 
 Browser speech start events alone could not detect punctuation-only speech. The default Hindi path now plays 77 bundled MP3s. In a 375 px Chrome viewport with speech synthesis disabled, all clips decoded with non-silent samples. Preview played to completion, replay stopped on demand, and a name-bearing automatic reply stopped on distress. Offline transcription of eight samples detected spoken words, with spelling and script variation. It was not a native-speaker pronunciation assessment. The Node suite passes 39 tests.
+
+## Microphone-only demo
+
+The microphone-only view hides the composer. The normal view keeps text available. A 390 px viewport check using simulated browser events confirmed start, stop, a single turn from repeated final callbacks and restoration of the composer on the regular URL.
+
+For the video, Chrome used generated English audio files as a virtual input device. Each Start microphone click opened an actual getUserMedia stream, which the app recorded and resampled. Local Whisper Base transcribed audio and the application used the result as-is. No student text was typed or injected. An earlier recording misheard “after breakfast”. A fresh run using “Would you prefer a shower later?” produced a deferral and a subsequent response mentioning both the towel and later timing.
+
+The soundtrack uses the source audio and system synthesis of the recorded replies, aligned with browser speech events. This run tests the local audio path. It does not validate a physical microphone, live speaker quality or hosted browser recognition.
