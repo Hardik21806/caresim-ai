@@ -10,4 +10,6 @@
 
 **Assessment.** Each category receives the rounded percentage of its listed cues observed at least once. A session with positive evidence and no pressure earns the three absence-of-harm cues. Each pressure turn deducts 25 points per category, capped at 80 with a zero floor. The overall score is the rounded category mean. Agreement itself earns nothing. Review matches against the transcript since rules cannot reliably measure intent.
 
-**Cost and next steps.** Estimated application API cost is $0 per local session, excluding hardware and connectivity. Browser support varies. Validate scoring with trainers, expand negation and multilingual tests, and explore local speech alignment. Any optional model should be isolated behind a server with consent, redaction and deterministic fallback.
+**Experiments.** Hindi phrases share the English decision rules. The review panel separates dialogue time from browser speech startup. A separate WebRTC page tests video transport in one tab. The Python coach retrieves fictional Markdown passages and optionally asks local Llama 3 for a cited answer. Its first measured call took about 75 seconds, so live dialogue stays independent.
+
+**Cost and next steps.** Estimated application API cost is $0 per local session, excluding hardware and connectivity. Browser support varies. Validate scoring with trainers, review Hindi and English recordings with native speakers, improve negation handling and measure lip alignment. Any optional model should be isolated behind a server with consent, redaction and deterministic fallback.

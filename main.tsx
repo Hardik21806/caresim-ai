@@ -23,15 +23,24 @@ import {
   HandHeart,
   Sun,
 } from "lucide-react";
-import {
-  start,
-  turn,
-  assess,
-  groups,
-  concerns,
-  type Session,
-} from "./engine.ts";
+import { start, assess, groups, concerns, type Session } from "./engine.ts";
 import "./style.css";
+import { begin, respond, locales, type Locale } from "./languages.ts";
+type Sample = { engine: number; voice?: number; recognition?: number };
+function median(list: Sample[], key: keyof Sample) {
+  const nums = list
+    .flatMap((item) => (item[key] === undefined ? [] : [item[key]!]))
+    .sort((a, b) => a - b);
+  const mid = Math.floor(nums.length / 2);
+  return nums.length
+    ? ((nums[mid] + nums[nums.length - 1 - mid]) / 2).toFixed(
+        key === "engine" ? 2 : 0,
+      ) +
+        " ms (" +
+        nums.length +
+        ")"
+    : "No samples";
+}
 const clock = (t: number) =>
   [Math.floor(t / 60), t % 60].map((n) => String(n).padStart(2, "0")).join(":");
 const Recognition =
@@ -46,6 +55,29 @@ function load(): Session {
   }
 }
 function App() {
+  const [locale, language] = useState<Locale>(() => {
+    try {
+      const l = sessionStorage.getItem("care-language") as Locale;
+      return Object.hasOwn(locales, l) ? l : "en-US";
+    } catch {
+      return "en-US";
+    }
+  });
+  const [samples, measure] = useState<Sample[]>(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("care-times") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("care-times", JSON.stringify(samples));
+      sessionStorage.setItem("care-language", locale);
+    } catch {}
+  }, [samples, locale]);
+  const hi = locale === "hi-IN";
+
   const [s, set] = useState(load),
     [text, type] = useState(""),
     [status, state] = useState("Ready"),
@@ -93,7 +125,7 @@ function App() {
     synth?.cancel();
     state("Ready");
   }
-  function speak(msg: string) {
+  function speak(msg: string, started?: number, index?: number) {
     stop();
     warn("");
     if (!synth) return warn("Speech unavailable. Read the transcript below.");
@@ -101,8 +133,21 @@ function App() {
       const u = new SpeechSynthesisUtterance(msg);
       const voices = synth
         .getVoices()
-        .filter((v) => v.lang.startsWith("en") && v.localService);
+        .filter((v) => v.lang.startsWith(hi ? "hi" : "en") && v.localService);
+      if (hi && !voices.length) {
+        warn(
+          "हिन्दी आवाज़ उपलब्ध नहीं है। Please read the text or install a local Hindi voice.",
+        );
+        return;
+      }
+      const match = voices.filter(
+        (v) => v.lang.replace("_", "-").toLowerCase() === locale.toLowerCase(),
+      );
       u.voice =
+        match.find((v) =>
+          /Samantha|Fiona|Veena|Lekha|Neerja|Zira|female/i.test(v.name),
+        ) ||
+        match[0] ||
         voices.find((v) =>
           /Samantha|Karen|Serena|Victoria|Fiona|Moira|Zira|Tessa|female/i.test(
             v.name,
@@ -110,13 +155,20 @@ function App() {
         ) ||
         voices[0] ||
         null;
-      u.lang = u.voice?.lang || "en-US";
+      u.lang = u.voice?.lang || locale;
       u.rate = speed;
       u.volume = volume;
       audio.current = u;
       state("Starting voice");
       u.onstart = () => {
-        if (audio.current === u) state("Speaking");
+        if (audio.current !== u) return;
+        state("Speaking");
+        if (started !== undefined && index !== undefined) {
+          const voice = performance.now() - started;
+          measure((old) =>
+            old.map((item, i) => (i === index ? { ...item, voice } : item)),
+          );
+        }
       };
       u.onend = () => {
         if (audio.current === u) stop();
@@ -137,21 +189,28 @@ function App() {
       warn("Unable to play audio.");
     }
   }
-  function send(msg: string) {
+  function send(msg: string, recognition?: number) {
     if (!active || thinking || !msg.trim()) return;
     stop();
     warn("");
     type("");
-    set((p) => turn(p, msg.trim()));
-    const next = turn(s, msg.trim());
+    const started = performance.now();
+    const next = respond(s, msg.trim(), locale);
+    const engine = performance.now() - started;
+    set((current) => ({ ...next, seconds: current.seconds }));
+    if (next.phase === "active")
+      measure((old) => [...old, { engine, recognition }]);
     if (next.phase !== "active") {
       show(false);
       return;
     }
     state("Thinking");
     timer.current = window.setTimeout(
-      () => (auto ? speak(next.log.at(-1)!.msg) : state("Ready")),
-      680,
+      () =>
+        auto
+          ? speak(next.log.at(-1)!.msg, started, samples.length)
+          : state("Ready"),
+      250,
     );
   }
   function mic() {
@@ -166,13 +225,20 @@ function App() {
     try {
       const r = new Recognition();
       rec.current = r;
-      r.lang = "en-US";
+      r.lang = locale;
+      let ended: number | undefined;
+      r.onspeechend = () => {
+        ended = performance.now();
+      };
       state("Listening");
       r.onresult = (e: any) => {
         if (rec.current === r && e.results[0].isFinal) {
           const msg = e.results[0][0].transcript;
           stop();
-          send(msg);
+          send(
+            msg,
+            ended === undefined ? undefined : performance.now() - ended,
+          );
         }
       };
       r.onerror = (e: any) => {
@@ -188,9 +254,23 @@ function App() {
       r.onend = () => {
         if (rec.current === r) {
           rec.current = null;
+          clearTimeout(timer.current);
           state("Ready");
+          warn(
+            hi
+              ? "आवाज़ समझ नहीं आई। फिर बोलें या टाइप करें।"
+              : "No speech recognised. Try again or use keyboard dictation in the message box.",
+          );
         }
       };
+      timer.current = window.setTimeout(() => {
+        if (rec.current === r) {
+          stop();
+          warn(
+            "Listening timed out. Try again or use keyboard dictation in the message box.",
+          );
+        }
+      }, 25000);
       r.start();
     } catch {
       stop();
@@ -275,7 +355,7 @@ function App() {
         <div className="row title">
           <div>
             <small className="label">
-              <Sun /> PERSONAL CARE　 /　 SCENARIO 01
+              <Sun /> PERSONAL CARE　 /　 SCENARIO 0{s.i + 1}
             </small>
             <h1>{done ? "Session feedback" : "Morning shower"}</h1>
             <p>
@@ -287,12 +367,37 @@ function App() {
                 : "Support Margaret with her morning routine while respecting her choices."}
             </p>
           </div>
+          {active && (
+            <label className="language push">
+              {" "}
+              <span>Practice language</span>
+              <select
+                aria-label="Practice language"
+                disabled={count > 0 || listening || thinking}
+                value={locale}
+                onChange={(e) => {
+                  stop();
+                  warn("");
+                  const l = e.target.value as Locale;
+                  language(l);
+                  set(begin(s.i, l));
+                }}
+              >
+                {Object.entries(locales).map(([v, title]) => (
+                  <option key={v} value={v}>
+                    {title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {done && (
             <button
               className="green push"
               onClick={() => {
                 type("");
-                set(start((s.i + 1) % concerns.length));
+                measure([]);
+                set(begin((s.i + 1) % concerns.length, locale));
               }}
             >
               <RotateCcw />
@@ -305,6 +410,29 @@ function App() {
             <section>
               <h2>Overall score　{total} / 100</h2>
               {metrics}
+              <details className="latency" open>
+                <summary>Session performance</summary>
+                <small>Median time · measured turns in parentheses</small>
+                {(
+                  [
+                    ["recognition", "Speech end to transcript"],
+                    ["engine", "Dialogue processing"],
+                    ["voice", "Submit to voice start"],
+                  ] as const
+                ).map(([k, title]) => (
+                  <div className="row" key={k}>
+                    {title}
+                    <b className="push">{median(samples, k)}</b>
+                  </div>
+                ))}
+                <div className="row">
+                  Application API cost<b className="push">$0.00</b>
+                </div>
+                <small>
+                  Voice start uses the browser event and includes a 250 ms
+                  pause. Replays are excluded.
+                </small>
+              </details>
               <h3>What went well</h3>
               <p>
                 {groups
@@ -321,11 +449,13 @@ function App() {
               </p>
               <h3>Try saying</h3>
               <p>
-                {s.harm || s.consent === "Refused"
-                  ? "“I respect your decision. We can stop here.”"
-                  : !tags.has("Privacy")
-                    ? "“Would you like me to wait outside for privacy?”"
-                    : "“What would make this feel more comfortable?”"}
+                {hi
+                  ? "“आपकी क्या इच्छा है? हम रुक सकते हैं।”"
+                  : s.harm || s.consent === "Refused"
+                    ? "“I respect your decision. We can stop here.”"
+                    : !tags.has("Privacy")
+                      ? "“Would you like me to wait outside for privacy?”"
+                      : "“What would make this feel more comfortable?”"}
               </p>
               <h3>Recommendation</h3>
               <p>
@@ -437,7 +567,9 @@ function App() {
                 </article>
               )}
               <div ref={chat} className="chat" aria-live="polite">
-                <small className="divider">Session started</small>
+                <small className="divider">
+                  {hi ? "सत्र शुरू हुआ" : "Session started"}
+                </small>
                 {transcript}
                 {thinking && <p>Margaret is thinking…</p>}
               </div>
@@ -479,7 +611,7 @@ function App() {
                   }}
                 >
                   <input
-                    placeholder="Type your message…"
+                    placeholder={hi ? "यहाँ लिखें…" : "Type your message…"}
                     aria-label="Message"
                     value={text}
                     maxLength={500}
@@ -508,8 +640,9 @@ function App() {
                     Your turns<b className="push">{count}</b>
                   </div>
                   <small>
-                    Based on language cues. Full feedback appears when you end
-                    the session.
+                    {hi
+                      ? "हिन्दी अभ्यास · केवल चुने हुए वाक्य पहचाने जाते हैं।"
+                      : "Based on language cues. Full feedback appears when you end the session."}
                   </small>
                 </article>
               </section>
@@ -546,7 +679,9 @@ function App() {
             </h2>
             <p>
               {s.phase === "support"
-                ? "This may be stressful. Please speak with your trainer or supervisor for support. The simulation is on hold. Return only when you feel ready."
+                ? hi
+                  ? "अभ्यास रोक दिया गया है। कृपया अपने प्रशिक्षक या सुपरवाइज़र से बात करें। जब आप तैयार हों तभी फिर शुरू करें।"
+                  : "This may be stressful. Please speak with your trainer or supervisor for support. The simulation is on hold. Return only when you feel ready."
                 : "Take your time. Your conversation is saved in this tab. Speak to your trainer if you need support."}
             </p>
             <div className="row">

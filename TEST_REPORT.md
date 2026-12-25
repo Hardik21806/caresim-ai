@@ -42,3 +42,21 @@ Node 24.14.1 and desktop Google Chrome on macOS, local Vite server. Engine tests
 |Negation and patience|Avoid misreading reassurance|Take your time, no hurry and no obligation incurred zero pressure. Negated towel created no promise|Pass|Excluded benign forms and negated offers|
 |Threat after trust|Refuse|Refused even after supportive turns|Pass|—|
 |Video export|Capture walkthrough and voice-over|179.26 s H.264/AAC file, sampled frames and measured audio levels|Pass|—|
+
+## Internship extension · December 2026
+
+| Check | Expected | Observed | Result and correction |
+| --- | --- | --- | --- |
+| Dialogue regressions | No failures | 37/37 Node tests passed, including Hindi offers across seven concerns | Pass |
+| Synthetic prompts | Expected state or pattern per prompt | 97/100 initial, 100/100 after fixing a timing follow-up and narrowing the “what” listening rule | Pass on development cases only |
+| Local calculation | Provisional 50 ms limit | 100 cases, median 0.015 ms and p95 0.559 ms on one Node run, none over limit | Pass, excludes UI and speech |
+| Chrome voice events | Initiate playback in four settings | Median submit-to-start was 270 ms for en-IN (3 starts), 257 ms en-GB (4), 253 ms en-US (4), 260 ms hi-IN (4) | Browser events observed. One Indian English turn lacked a start before the next action. No human quality rating |
+| Hindi on mobile | Fit 375 px, retain language after refresh, interrupt distress | Width 375 px, Hindi support text appeared after reload, resumed and ended | Pass |
+| Synthetic microphone | Final transcript from generated WAV in Chrome | Browser reached listening but no transcript returned in either attempt | Unverified. Added timeout and empty-result guidance. Physical capture still requires device testing |
+| Video loopback | Decoded frames, clean stop | Chrome reported 715 ms to playing, 12 received frames at sample, closed without page errors | Pass on one device only |
+| Knowledge search | Correct top section or abstain | All seven source sections retrieved for their test prompts. Unrelated cricket question returned no evidence | Pass |
+| Local RAG | Answer cold question with source | Llama 3 suggested a warm towel citing the correct excerpt. Search 0.02 ms, first total 74.55 s on an 8 GB Mac | One example passed. Too slow for the live path |
+
+The recognition and playback measurements refer to different stages. No physical microphone-to-speaker latency was measured. No customer data, paid model calls or provider sessions were used. Naturalness, pronunciation and accent quality remain human review tasks.
+
+A follow-up Chrome run with simulated recognition events confirmed Hindi locale selection, empty-result guidance, a single turn from duplicate final callbacks, and recovery after the 25-second timeout using a controlled clock. The refreshed three-minute demo uses a real Chrome recording with typed input, edited pauses and separate narration.

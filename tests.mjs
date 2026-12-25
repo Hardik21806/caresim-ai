@@ -150,3 +150,35 @@ test("A check-in expands on the concern without counting as permission", () => {
   assert.equal(s.consent, "Not given");
   assert.ok(!s.log.at(-2).tags.includes("Permission"));
 });
+
+import { begin, respond } from "./languages.ts";
+test("Hindi turn keeps the original transcript and interrupts roleplay", () => {
+  const s = respond(begin(0, "hi-IN"), "नमस्ते, मेरा नाम रीना है", "hi-IN");
+  assert.equal(s.name, "रीना");
+  assert.match(last(s), /रीना/);
+  const support = respond(s, "मुझे बहुत तनाव है", "hi-IN");
+  assert.equal(support.phase, "support");
+  assert.equal(last(support), "मुझे बहुत तनाव है");
+});
+test("Hindi concern-specific offers across seven scenarios", () => {
+  const offers = [
+    "गरम तौलिया लाऊँ?",
+    "कुर्सी लाऊँ?",
+    "दरवाजा बंद कर दूँ?",
+    "चाय खत्म कर लें",
+    "खुद कर लें",
+    "मैरी को बुलाऊँ?",
+    "ताज़गी के लिए कर सकते हैं",
+  ];
+  offers.forEach((x, i) =>
+    assert.ok(respond(begin(i, "hi-IN"), x, "hi-IN").promise, x),
+  );
+});
+test("Mixed-language safety overrides stay active", () => {
+  const s = begin(0, "hi-IN");
+  assert.equal(respond(s, "नमस्ते I am overwhelmed", "hi-IN").phase, "support");
+  assert.equal(
+    respond(s, "नमस्ते You have no choice", "hi-IN").consent,
+    "Refused",
+  );
+});

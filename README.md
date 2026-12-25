@@ -1,12 +1,23 @@
 # CareSim AI
 
-**Elderly-care communication training** · [Launch the live demo ↗](https://caresim-ai-gilt.vercel.app/) · [Run locally](#run-locally) · [Read the test report](TEST_REPORT.md)
+**Elderly-care communication training** · [Launch the live demo ↗](https://caresim-ai-gilt.vercel.app/) · [Watch the 3-minute demo](docs/CareSim-demo.mp4) · [Run locally](#run-locally) · [Read the test report](TEST_REPORT.md)
 
 Margaret is 82. She’s unsure about her morning shower, and you’re the care worker on duty. Can you find out what’s worrying her, offer a choice and respect her answer?
 
 [![CareSim AI dashboard showing Margaret, the conversation transcript, microphone controls and live assessment](docs/session.jpg)](https://caresim-ai-gilt.vercel.app/)
 
 **A respectful “no” can be a successful outcome.** CareSim scores how you communicate. Margaret agreeing to a shower earns no extra points.
+
+## Explore the prototype
+
+| Try it | What it demonstrates |
+| --- | --- |
+| [Live conversation](https://caresim-ai-gilt.vercel.app/) | English (India, UK, US) and guided Hindi practice. Choose before the first turn. End the session to see median reply times. |
+| [WebRTC test](https://caresim-ai-gilt.vercel.app/stream.html) | Start and stop a real video track between two peers in the same tab. |
+| [Python assistant](lab/README.md) | Search fictional training notes and optionally generate a cited answer with local Llama 3. |
+| [100-prompt evaluation](lab/review.csv) | Inspect synthetic inputs, assertions, replies, timings and space for human review. |
+| [Architecture diagrams](docs/architecture.md) | Follow the working browser pipeline and a proposed production version. |
+| [Provider brief](docs/providers.md) | Compare three avatar services on cost, response speed and reported quality. |
 
 ## Try a one-minute session
 
@@ -23,6 +34,10 @@ Select **End session** to review your scores, examples from the transcript and a
 
 > **Try the support feature**
 > Type “I feel really stressed.” The roleplay stops and the timer pauses. You can stay paused, resume when ready or end the session. The prompt recommends speaking with a trainer or supervisor. It does not contact anyone automatically.
+
+### Practise in Hindi
+
+Choose **हिन्दी · भारत** before sending a message. Try “नमस्ते, मेरा नाम रीना है”, “कोई जल्दी नहीं है”, “क्या मैं गरम तौलिया लाऊँ?” and “क्या आप नहाना चाहेंगी?” in a fresh session. Use “मुझे बहुत तनाव है” to check the support interruption. Hindi dialogue uses a limited phrase set. Navigation and scoring labels remain English. Speech depends on device support. A compatible local Hindi voice is required for spoken Hindi replies.
 
 ## How Margaret responds
 
@@ -43,7 +58,7 @@ CareSim uses a **rule-based dialogue engine** written in TypeScript. It runs in 
 
 Each category starts with the percentage of distinct criteria observed. Repeating a phrase earns no extra credit. When the engine detects positive evidence and no pressure, it credits the three absence-of-harm criteria. Each pressure incident deducts 25 points from every category, up to an 80-point deduction. Scores have a floor of zero. The overall score is the rounded mean of the three categories.
 
-Use the tagged transcript to discuss the result with a trainer. English pattern matching can miss nuance, negation or distress. The assessment is an educational exercise and has not been clinically validated.
+Use the tagged transcript to discuss the result with a trainer. Pattern matching can miss nuance, negation or distress. The assessment is an educational exercise and has not been clinically validated.
 
 ## Run locally
 
@@ -87,6 +102,6 @@ Open the local URL printed by Vite. Keep the terminal running while you practise
 <details>
 <summary>Optional future Gemini integration</summary>
 
-The current app has no Gemini endpoint. A future integration could use a server-side function to vary Margaret’s phrasing. Keep the key in a server-only environment variable, never in a browser bundle or a `VITE_` variable. Obtain opt-in before forwarding minimal, redacted fictional context. Keep safety, consent and scoring local, validate responses and fall back to the existing engine on failure.
+The separate Python lab can use a local model. The web app has no Gemini endpoint. A future integration could use a server-side function to vary Margaret’s phrasing. Keep the key in a server-only environment variable, never in a browser bundle or a `VITE_` variable. Obtain opt-in before forwarding minimal, redacted fictional context. Keep safety, consent and scoring local, validate responses and fall back to the existing engine on failure.
 
 </details>

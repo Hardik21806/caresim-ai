@@ -5,7 +5,9 @@
   "scripts": {
     "test": "node --test tests.mjs",
     "dev": "vite",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "evaluate": "node lab/evaluate.mjs",
+    "coach": "python3 lab/coach.py"
   },
   "type": "module",
   "dependencies": {

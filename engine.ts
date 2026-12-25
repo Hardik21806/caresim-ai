@@ -233,7 +233,7 @@ export function turn(prev: Session, msg: string) {
     "Listening",
     offer ||
       (!reassurance &&
-        /cold|slip|embarrass|why|what|tell me|anything|how (are|do) you|worri|concern|uncomfortable/.test(
+        /cold|slip|embarrass|why|what (can i do|would help|do you need|is wrong|bothers)|whats wrong|tell me|anything|how (are|do) you|worri|concern|uncomfortable/.test(
           x,
         )),
   );
@@ -374,7 +374,9 @@ export function turn(prev: Session, msg: string) {
       "Thank you. I'll sip it slowly.",
     );
   if (
-    /what (did (we|you|i)|was the plan)|remember|agreed/.test(x) &&
+    /what (did (we|you|i)|was the plan)|when (did we|will we|are we|should we)|remember|agreed/.test(
+      x,
+    ) &&
     (s.promise || s.timing)
   ) {
     const plan = [s.timing ? "another chat " + s.timing : "", s.promise]

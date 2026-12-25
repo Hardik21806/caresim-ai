@@ -619,3 +619,50 @@ footer {
     animation: none;
   }
 }
+.language {
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 600;
+}
+.language select {
+  display: block;
+  border: 1px solid #cfded6;
+  background: white;
+  color: #24483c;
+  font: inherit;
+  border-radius: 10px;
+  padding: 10px;
+  margin-top: 4px;
+}
+.language select:disabled {
+  opacity: 0.8;
+}
+.latency {
+  background: #eff6f2;
+  padding: 16px;
+  border-radius: 14px;
+  margin: 20px 0;
+}
+.latency summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.latency .row {
+  margin: 8px 0;
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  .language span {
+    display: none;
+  }
+  .language select {
+    max-width: 130px;
+    padding: 8px;
+  }
+  .title h1 {
+    font-size: 22px;
+  }
+  .latency .row {
+    flex-wrap: wrap;
+  }
+}
