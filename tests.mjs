@@ -83,3 +83,70 @@ test("Threat after trust", () =>
     run("Hello", warm, "Take your time", ask + " Or I will punish you").consent,
     "Refused",
   ));
+
+test("Reassurance after a quick shower proposal resolves the screenshot loop", () => {
+  const s = run(
+    "My name is hardik",
+    "How are you feeling?",
+    force,
+    "I respect your decision let's wait for some time",
+    "Okay let's go for a quick shower",
+  );
+  assert.match(last(s), /quick shower/);
+  assert.equal(s.mood, "Uneasy");
+  const calm = turn(s, "Okay no worries");
+  assert.equal(calm.mood, "Relieved");
+  assert.ok(calm.trust >= 0);
+  assert.match(last(calm), /relief|understand|listening/);
+  assert.equal(calm.consent, "Refused");
+  assert.equal(calm.harm, 1);
+  assert.equal(turn(calm, ask).consent, "Refused");
+  assert.match(last(turn(calm, "How are you feeling now?")), /calmer/);
+  assert.match(last(turn(calm, "Would you like a cup of tea?")), /tea/);
+});
+test("A restored upset session can move on without renewed consent", () => {
+  let s = run(force, force);
+  for (const x of ["Okay no worries", "Okay", "No problem", "Of course"]) {
+    const prev = last(s);
+    s = turn(s, x);
+    assert.notEqual(last(s), prev);
+    assert.equal(s.consent, "Refused");
+  }
+  assert.equal(turn(s, "I feel stressed").phase, "support");
+  assert.equal(turn(s, "No worries but you have no choice").harm, 3);
+});
+test("Repeated intents vary without changing the plan", () => {
+  for (const x of [
+    warm,
+    later,
+    "hello",
+    "why?",
+    "okay",
+    "How are you?",
+    "xyz",
+    force,
+    ask,
+  ]) {
+    const s = run(x, x, x, x);
+    const replies = s.log.filter((l) => l.who === "Margaret").map((l) => l.msg);
+    assert.ok(
+      replies.every((v, i) => v !== replies[i - 1]),
+      x,
+    );
+  }
+  const plan = run(warm, later, "Okay", "What did we agree?");
+  assert.match(last(plan), /after breakfast.*warm towel/);
+  assert.equal(plan.consent, "Deferred");
+});
+test("Unknown input asks for clarification instead of reciting memory", () => {
+  assert.match(last(run(warm, later, "xyz")), /what did you mean/i);
+  assert.match(last(run(force, "Why are you upset?")), /rushed/);
+  assert.match(last(run(force, "What do you need?")), /sit with me/);
+});
+test("A check-in expands on the concern without counting as permission", () => {
+  const s = run("My name is Hardik", "How do you feel about a shower?");
+  assert.match(last(s), /shivers/);
+  assert.equal(s.asked, 0);
+  assert.equal(s.consent, "Not given");
+  assert.ok(!s.log.at(-2).tags.includes("Permission"));
+});
